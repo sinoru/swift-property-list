@@ -83,8 +83,10 @@ extension PropertyListValue {
             }
 
             self = .dictionary(values)
-        // swift-corelibs-foundation bridges an `NSArray` to `[Any]` through a cast, and on WASI
-        // that cast fails where it succeeds on Linux, so an array a caller built as an `NSArray`
+        // swift-corelibs-foundation bridges an `NSArray` to `[Any]` through a cast, and where
+        // Foundation is linked statically — on WASI, or on Linux with `--static-swift-stdlib` —
+        // that cast fails: nothing names `Array`'s bridging conformance, so the linker leaves it
+        // out (swiftlang/swift-corelibs-foundation#5580). An array a caller built as an `NSArray`
         // would otherwise read as nothing at all. `NSArray` is a sequence of its elements
         // everywhere, and copying it out is what the cast would have done. Only an array needs
         // this: an `NSDictionary` casts to `[String: Any]` there, and every other case unboxes

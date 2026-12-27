@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 
+import PropertyListTestSupport
 import PropertyListValue
 import PropertyListValueCoder
 
@@ -300,15 +301,17 @@ struct PropertyListDirectlyDecodableTests {
     /// The objects a tree is handed over as: the Swift values a caller builds by hand, and what
     /// `PropertyListSerialization` builds from bytes, which on Apple platforms are Objective-C
     /// objects of CoreFoundation's own classes.
+    ///
+    /// The bytes are `PropertyListEncoder`'s and not `PropertyListSerialization`'s, which has to
+    /// bridge every array it is handed to an `NSArray` and cannot where Foundation is linked
+    /// statically (swiftlang/swift-corelibs-foundation#5580). The encoder refuses a tree that is
+    /// not a collection, so each tree is written as the one element of an array and read back
+    /// out of it.
     private func objects(for tree: PropertyListValue) throws -> [Any] {
-        let object = tree.propertyList
-        let data = try PropertyListSerialization.data(
-            fromPropertyList: object,
-            format: .binary,
-            options: 0
-        )
+        let data = try PropertyListValue.array([tree]).serialized(as: .binary)
+        let list = try unsafe PropertyListSerialization.propertyList(from: data, format: nil)
 
-        return [object, try unsafe PropertyListSerialization.propertyList(from: data, format: nil)]
+        return [tree.propertyList, try #require((list as? [Any])?.first)]
     }
 
     /// Expects `object` to read as `type` to what the tree made of it reads as: the same value,

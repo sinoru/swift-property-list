@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 
+import PropertyListTestSupport
 import PropertyListValue
 
 /// Reading a tree whose shape the caller did not write, which is the reason to hold a
@@ -197,12 +198,12 @@ struct PropertyListValueAccessTests {
 
     /// The string as Foundation hands it back out of a property list, which on Apple platforms
     /// is an `NSString` bridged without being copied.
+    ///
+    /// The bytes are `PropertyListEncoder`'s and not `PropertyListSerialization`'s, which has to
+    /// bridge the array it is handed to an `NSArray` and cannot where Foundation is linked
+    /// statically (swiftlang/swift-corelibs-foundation#5580).
     private func stored(_ string: String) throws -> String {
-        let data = try PropertyListSerialization.data(
-            fromPropertyList: [string],
-            format: .binary,
-            options: 0
-        )
+        let data = try PropertyListValue.array([.string(string)]).serialized(as: .binary)
         let strings = try unsafe PropertyListSerialization.propertyList(from: data, format: nil)
 
         return try #require((strings as? [String])?.first)
