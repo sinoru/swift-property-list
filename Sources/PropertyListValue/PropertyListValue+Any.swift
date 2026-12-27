@@ -36,7 +36,11 @@ extension PropertyListValue {
         // being sent a message it would raise on.
         guard let value = CoreFoundationValue(value as AnyObject) else { return nil }
 
-        self.init(value)
+        do {
+            try self.init(value)
+        } catch {
+            return nil
+        }
 #else
         // Numbers first, and not for tidiness. Each `as?` against an `Any` runs the dynamic cast
         // machinery, and the two collection ones run the most of it — a stored number reaching the
@@ -96,7 +100,10 @@ extension PropertyListValue {
     }
 
 #if canImport(ObjectiveC)
-    /// Reads an object that has been told apart by its CoreFoundation type ID.
+    /// What stops reading an object at the first thing in it that is not a property list.
+    private struct NotAPropertyListError: Error {}
+
+    /// Creates the value of an object that has been told apart by its CoreFoundation type ID.
     ///
     /// The type ID is asked rather than a ladder of Swift casts climbed, because bridged casts are
     /// too permissive, and too slow. Darwin hands every number back as an `NSNumber`, booleans
@@ -105,30 +112,22 @@ extension PropertyListValue {
     /// machinery again. `CoreFoundationValue` settles the type once and hands each branch what it
     /// needs to read from there.
     ///
-    /// A collection is a sequence of its elements, each already told apart the way the collection
-    /// was, so it is walked where it stands: casting to `[Any]` or `[String: Any]` first would
-    /// build a Swift collection only for this one to be built from it. A proxy found inside one
-    /// arrives as an object of another type, and reads as `nil` like any other.
-    private init?(_ value: CoreFoundationValue) {
+    /// A collection is walked where it stands: casting to `[Any]` or `[String: Any]` first would
+    /// build a Swift collection only for this one to be built from it. Its elements are borrowed
+    /// for the walk rather than handed over one by one, each already told apart the way the
+    /// collection was, and read by the initializer below this one. A proxy found inside one
+    /// arrives as an object of another type, and is not a property list like any other.
+    ///
+    /// - Throws: `NotAPropertyListError` for an object that is not one, or a collection holding
+    ///   one.
+    private init(_ value: borrowing CoreFoundationValue) throws(NotAPropertyListError) {
         switch value {
         case .string(let string):
             self = .string(string as String)
         case .boolean(let bool):
             self = .bool(bool)
         case .number(let number):
-            // Whether the number is floating-point is asked before its value is, so a stored
-            // `<real>2</real>` stays a real, and an integer above `Int64.max` arrives unsigned
-            // rather than truncated. Both are `CoreFoundationValue.Number`'s to get right.
-            switch CoreFoundationValue.Number(number) {
-            case .integer(let value)?:
-                self = .integer(value)
-            case .unsignedInteger(let value)?:
-                self = .unsignedInteger(value)
-            case .floatingPoint(let value)?:
-                self = .real(value)
-            case nil:
-                return nil
-            }
+            self = try PropertyListValue(number: CoreFoundationValue.Number(number))
         case .data(let data):
             self = .data(data as Data)
         case .date(let date):
@@ -137,27 +136,91 @@ extension PropertyListValue {
             var values = [PropertyListValue]()
             values.reserveCapacity(elements.count)
 
-            for element in elements {
-                guard let element = PropertyListValue(element) else { return nil }
-
-                values.append(element)
+            try elements.borrowingForEach { element throws(NotAPropertyListError) in
+                values.append(try PropertyListValue(element))
             }
 
             self = .array(values)
         case .dictionary(let elements):
             var values = [String: PropertyListValue](minimumCapacity: elements.count)
 
-            for (key, element) in elements {
-                guard case .string(let key) = key, let element = PropertyListValue(element) else {
-                    return nil
-                }
+            try elements.borrowingForEach { key, element throws(NotAPropertyListError) in
+                guard case .string(let key) = key else { throw NotAPropertyListError() }
 
-                values[key as String] = element
+                values[key.withObject { $0 as String }] = try PropertyListValue(element)
             }
 
             self = .dictionary(values)
         case .other:
-            return nil
+            throw NotAPropertyListError()
+        }
+    }
+
+    /// Creates the value of an element of a collection, borrowed from the collection for the
+    /// walk.
+    ///
+    /// The same reading as the initializer above gives an object of its own, of one the collection
+    /// goes on owning. Handed over as a `CoreFoundationValue`, each element was retained and
+    /// released twice on its way here, and for a string or a date CoreFoundation owns that is a
+    /// message send each time: a quarter of walking an array of strings. A borrowed element is
+    /// claimed only by what is made of it, the `String` or `Data` that bridges it, and a number or
+    /// a boolean not at all.
+    ///
+    /// - Throws: `NotAPropertyListError` for an element that is not one, or a collection holding
+    ///   one.
+    private init(_ element: borrowing CoreFoundationValue.Borrowed) throws(NotAPropertyListError) {
+        switch element {
+        case .string(let string):
+            self = .string(string.withObject { $0 as String })
+        case .boolean(let bool):
+            self = .bool(bool)
+        case .number(let number):
+            self = try PropertyListValue(number: number.value)
+        case .data(let data):
+            self = .data(data.withObject { $0 as Data })
+        case .date(let date):
+            self = .date(date.withObject { $0 as Date })
+        case .array(let elements):
+            var values = [PropertyListValue]()
+            values.reserveCapacity(elements.count)
+
+            try elements.borrowingForEach { element throws(NotAPropertyListError) in
+                values.append(try PropertyListValue(element))
+            }
+
+            self = .array(values)
+        case .dictionary(let elements):
+            var values = [String: PropertyListValue](minimumCapacity: elements.count)
+
+            try elements.borrowingForEach { key, element throws(NotAPropertyListError) in
+                guard case .string(let key) = key else { throw NotAPropertyListError() }
+
+                values[key.withObject { $0 as String }] = try PropertyListValue(element)
+            }
+
+            self = .dictionary(values)
+        case .other:
+            throw NotAPropertyListError()
+        }
+    }
+
+    /// Creates the value a `CFNumber` was read as.
+    ///
+    /// Whether the number is floating-point is asked before its value is, so a stored
+    /// `<real>2</real>` stays a real, and an integer above `Int64.max` arrives unsigned rather
+    /// than truncated. Both are `CoreFoundationValue.Number`'s to get right.
+    ///
+    /// - Throws: `NotAPropertyListError` for `nil`, an integer no case of `number`'s type holds.
+    private init(number: CoreFoundationValue.Number?) throws(NotAPropertyListError) {
+        switch number {
+        case .integer(let value)?:
+            self = .integer(value)
+        case .unsignedInteger(let value)?:
+            self = .unsignedInteger(value)
+        case .floatingPoint(let value)?:
+            self = .real(value)
+        case nil:
+            throw NotAPropertyListError()
         }
     }
 #else

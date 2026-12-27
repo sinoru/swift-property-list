@@ -194,4 +194,44 @@ struct PropertyListValueAccessTests {
         #expect(!PropertyListValue.array([.string("$null")]).isNull)
         #expect(!PropertyListValue.dictionary(["$null": .string("$null")]).isNull)
     }
+
+    /// The string as Foundation hands it back out of a property list, which on Apple platforms
+    /// is an `NSString` bridged without being copied.
+    private func stored(_ string: String) throws -> String {
+        let data = try PropertyListSerialization.data(
+            fromPropertyList: [string],
+            format: .binary,
+            options: 0
+        )
+        let strings = try unsafe PropertyListSerialization.propertyList(from: data, format: nil)
+
+        return try #require((strings as? [String])?.first)
+    }
+
+    /// The sentinel is told from every other string whichever way the string is stored: Swift's
+    /// own UTF-8, or the UTF-16 a string Foundation handed over keeps when it holds anything
+    /// outside ASCII. The lengths are the ones the answer could turn on: the sentinel's own
+    /// five, counted in either encoding, and a string far longer.
+    @Test
+    func answersForTheSentinelHoweverAStringIsStored() throws {
+        let long = String(repeating: "한", count: 1_000)
+
+        #expect(try PropertyListValue.string(stored("$null")).isNull)
+
+        #expect(try !PropertyListValue.string(stored("abcde")).isNull)
+        #expect(try !PropertyListValue.string(stored("한국어문자")).isNull)
+        #expect(try !PropertyListValue.string(stored("한ab")).isNull)
+        #expect(try !PropertyListValue.string(stored(long)).isNull)
+
+        #expect(!PropertyListValue.string("한국어문자").isNull)
+        #expect(!PropertyListValue.string("한ab").isNull)
+        #expect(!PropertyListValue.string(long).isNull)
+
+        #if canImport(ObjectiveC)
+        // What the stored strings above are there for. Were Foundation to hand these back as
+        // UTF-8, they would say nothing the Swift ones do not.
+        #expect(try !stored("한국어문자").isContiguousUTF8)
+        #expect(try !stored(long).isContiguousUTF8)
+        #endif
+    }
 }

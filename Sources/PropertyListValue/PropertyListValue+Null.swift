@@ -37,9 +37,33 @@ extension PropertyListValue {
     /// before every value it unwraps, and the synthesized `==` of a recursive enum, reached through
     /// the stored ``null``, measured as a large share of reading a tree: going straight to the one
     /// case that can be the sentinel took about 30% off decoding a structure-heavy one.
+    ///
+    /// The length is asked before the string is compared. A string Foundation handed over is
+    /// still an `NSString` underneath, and comparing one fetches its contents by a message send,
+    /// where its length is at hand; nearly every string this is asked of is some other length.
+    ///
+    /// Asked of whichever view has the length at hand. A string whose UTF-8 is in one piece
+    /// knows how many bytes it is, and so does every string Swift made. One Foundation handed
+    /// over with anything outside ASCII in it is still UTF-16 underneath, where counting its
+    /// UTF-8 means reading all of it — a hundred thousand characters, to learn they are not
+    /// five — and what it knows instead is how many UTF-16 units it is. The sentinel is ASCII,
+    /// so it is five of either, and no other string compares equal to it.
     public var isNull: Bool {
         guard case .string(let string) = self else { return false }
 
-        return string == Self.nullString
+        return Self.isNull(string)
+    }
+
+    /// Whether a string is the one that stands for a `nil`.
+    ///
+    /// What ``isNull`` asks of the string it holds, for a reader that has a string in hand and
+    /// no value made of it. Always inlined: left as a call, it is handed a string of its own,
+    /// and for a string Foundation still owns that is a retain and a release by message send,
+    /// which cost more than the comparison they were made for.
+    @inline(always)
+    static func isNull(_ string: String) -> Bool {
+        let count = string.isContiguousUTF8 ? string.utf8.count : string.utf16.count
+
+        return count == nullString.utf8.count && string == nullString
     }
 }

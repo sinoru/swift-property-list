@@ -132,6 +132,21 @@ let value = try PropertyListValueEncoder().encode(profile)
 let decoded = try PropertyListValueDecoder().decode(Profile.self, from: value)
 ```
 
+With the object the defaults system hands back, decode from the object rather than from a tree
+made of it:
+
+```swift
+guard let object = UserDefaults.standard.object(forKey: "Profile") else { return }
+
+let profile = try PropertyListValueDecoder().decode(Profile.self, fromPropertyList: object)
+```
+
+It decodes what `decode(_:from:)` decodes from `PropertyListValue(propertyList:)` of the same
+object, and does not always make the tree to do it. On Apple platforms an array, or a
+dictionary keyed by `String`, of `String`, `Int`, `Double`, `Bool`, `Date` or `Data` is read
+from the object into the collection asked for: a stored `[Date]` of a hundred in about a third
+of the instructions `object as? [Date]` takes, and a `[String: Date]` in about two thirds.
+
 Numbers convert across integer and real at every depth, because a property list keeps no
 `Float`/`Double`/`Int` distinction to hold a decoder to. Neither side has a top-level fragment
 restriction: a single `String` encodes as a `PropertyListValue` on its own, with no
@@ -238,13 +253,15 @@ leave the coder out:
 both coders read and write that type. The split is by size: the value and its accessors are a
 few hundred lines, and the coder pair is several times that.
 
-`ValueFoundation` provides the bridge to Foundation's `Any` — `PropertyListValue(propertyList:)`,
-`propertyList`, and `PropertyListSerialization.propertyListValue(from:)` — and enables `Value`
-with it. It only matters away from Apple platforms, where everything else reads `Data` and
-`Date` from FoundationEssentials and this is the one part that needs Foundation itself, and the
-ICU that comes with it. It is off by default there; on Apple platforms Foundation is part of the
-system and the bridge is always available. A consumer on Linux that wants it asks for it
-alongside the defaults:
+`ValueFoundation` provides the bridge to Foundation's `Any` —
+`PropertyListValue(propertyList:)`, `propertyList`,
+`PropertyListSerialization.propertyListValue(from:)`, and with `ValueCoder`
+`PropertyListValueDecoder.decode(_:fromPropertyList:)` — and enables `Value` with it. It only
+matters away from Apple platforms, where everything else reads `Data` and `Date` from
+FoundationEssentials and this is the one part that needs Foundation itself, and the ICU that
+comes with it. It is off by default there; on Apple platforms Foundation is part of the system
+and the bridge is always available. A consumer on Linux that wants it asks for it alongside the
+defaults:
 
 ```swift
 .package(

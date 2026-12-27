@@ -305,47 +305,50 @@ extension PropertyListValueDecoder {
 
     /// Reads a value as a `String`, which only a string is.
     static func unwrapString(
-        _ value: PropertyListValue,
+        _ value: consuming PropertyListValue,
         in decoder: _Decoder?,
         forKey key: (any CodingKey)?
     ) throws -> String {
         try requireNotNull(value, as: String.self, in: decoder, forKey: key)
 
-        guard case .string(let value) = value else {
-            throw typeMismatch(String.self, found: value, in: decoder, forKey: key)
+        switch consume value {
+        case .string(let value):
+            return value
+        case let other:
+            throw typeMismatch(String.self, found: other, in: decoder, forKey: key)
         }
-
-        return value
     }
 
     /// Reads a value as a `Date`, which only a date is.
     static func unwrapDate(
-        _ value: PropertyListValue,
+        _ value: consuming PropertyListValue,
         in decoder: _Decoder?,
         forKey key: (any CodingKey)?
     ) throws -> Date {
         try requireNotNull(value, as: Date.self, in: decoder, forKey: key)
 
-        guard case .date(let value) = value else {
-            throw typeMismatch(Date.self, found: value, in: decoder, forKey: key)
+        switch consume value {
+        case .date(let value):
+            return value
+        case let other:
+            throw typeMismatch(Date.self, found: other, in: decoder, forKey: key)
         }
-
-        return value
     }
 
     /// Reads a value as `Data`, which only data is.
     static func unwrapData(
-        _ value: PropertyListValue,
+        _ value: consuming PropertyListValue,
         in decoder: _Decoder?,
         forKey key: (any CodingKey)?
     ) throws -> Data {
         try requireNotNull(value, as: Data.self, in: decoder, forKey: key)
 
-        guard case .data(let value) = value else {
-            throw typeMismatch(Data.self, found: value, in: decoder, forKey: key)
+        switch consume value {
+        case .data(let value):
+            return value
+        case let other:
+            throw typeMismatch(Data.self, found: other, in: decoder, forKey: key)
         }
-
-        return value
     }
 
     /// Reads `value` as `type`, making a decoder for it only if `type` has to decode itself.
@@ -390,11 +393,22 @@ extension PropertyListValueDecoder {
     /// callers share. An optional of a `T` this is not specialized for measured as costing more
     /// than the decoders it saved: it gave back the whole gain above, and made a structure that
     /// decodes itself about 10% slower to read than it was before any of this.
+    ///
+    /// An array, a dictionary keyed by strings and an optional are read here as well, each by its
+    /// conformance to ``PropertyListDirectlyDecodable``, which says why and what it saves.
+    ///
+    /// `value` is consumed: it is handed back as it is, has its payload handed back, or is kept
+    /// by the decoder made for it.
+    ///
+    /// - Parameter mayBeDirectlyDecodable: Whether `type` may be one the decoder reads directly.
+    ///   `false` from a collection reading its elements, which has asked about their type once
+    ///   and need not have it asked again for each of them.
     static func unwrap<T>(
-        _ value: PropertyListValue,
+        _ value: consuming PropertyListValue,
         as type: T.Type,
         in decoder: _Decoder?,
-        forKey key: (any CodingKey)?
+        forKey key: (any CodingKey)?,
+        mayBeDirectlyDecodable: Bool = true
     ) throws -> T where T: Decodable {
         // Safe, every `as!` below: each branch is only entered when `T` is the type it casts to.
         //
@@ -468,13 +482,55 @@ extension PropertyListValueDecoder {
             return try unwrapInteger(value, as: UInt64.self, in: decoder, forKey: key) as! T
         }
 
-        // With no key the value is `decoder`'s own, and `decoder` is the one to read it from.
-        // Anything else — a value under a key, or the top level, where there is no decoder yet —
-        // gets one here, and this is the only place a decoder is made for a value to decode itself.
-        if let decoder, key == nil {
-            return try T(from: decoder)
+        // Asking whether a type is one the decoder reads directly is a search of the runtime's
+        // conformances, and costs more than reading a small value does: asked of every type that
+        // got this far, it made a `String`-backed enumeration slower to read than it had been.
+        // The types it would find are a pointer wide, are not classes, and are stored as a
+        // collection, so only a type and a value that could be one are asked about. A class is
+        // the type most often turned away here, being a pointer wide and read from a dictionary,
+        // and whether a type is one is in its metadata rather than a search.
+        //
+        // What is left to be asked for nothing is a structure or an enumeration a pointer wide
+        // that decodes itself from a collection, where it is not an element of one read here.
+        //
+        // Safe, the `as!`: what the type reads is the type itself, which is `T`.
+        if mayBeDirectlyDecodable, MemoryLayout<T>.size == MemoryLayout<Int>.size,
+            value.isCollection, !(type is AnyClass),
+            let type = type as? any PropertyListDirectlyDecodable.Type
+        {
+            return try type.decode(value, in: decoder, forKey: key) as! T
         }
 
-        return try T(from: _Decoder(value: value, owner: decoder, codingKey: key))
+        return try decodeByInitializing(type, from: value, in: decoder, forKey: key)
+    }
+
+    /// Reads `value` as `type` through the type's own `init(from:)`.
+    ///
+    /// `value` is `decoder`'s own when `key` is `nil`, is found inside `decoder` under `key`
+    /// otherwise, and with no `decoder` either is the whole tree.
+    static func decodeByInitializing<T>(
+        _ type: T.Type,
+        from value: consuming PropertyListValue,
+        in decoder: _Decoder?,
+        forKey key: (any CodingKey)?
+    ) throws -> T where T: Decodable {
+        try T(from: self.decoder(for: value, in: decoder, forKey: key))
+    }
+
+    /// The decoder that reads `value`.
+    ///
+    /// With no key the value is `decoder`'s own, and `decoder` is the one to read it from.
+    /// Anything else — a value under a key, or the top level, where there is no decoder yet —
+    /// gets one here, and this is the only place a decoder is made for a value to be read through.
+    static func decoder(
+        for value: consuming PropertyListValue,
+        in decoder: _Decoder?,
+        forKey key: (any CodingKey)?
+    ) -> _Decoder {
+        if let decoder, key == nil {
+            return decoder
+        }
+
+        return _Decoder(value: value, owner: decoder, codingKey: key)
     }
 }

@@ -43,8 +43,20 @@ public enum PropertyListValue: Hashable, Sendable {
     case string(String)
     /// Bytes, stored as they are rather than as text.
     case data(Data)
+#if canImport(Darwin)
+    // `indirect` for what it does to every other case. Darwin's Foundation is built for library
+    // evolution and its `Date` is not `@frozen`, so a `Date` held inline leaves this enum with no
+    // layout the compiler knows: each copy of a value, and each question of which case one is, is
+    // then a call into the runtime, whatever the value holds. Held in a box, a date costs an
+    // allocation, and every other value is copied and told apart in line.
+    /// A point in time.
+    indirect case date(Date)
+#else
+    // Held inline, unlike on Darwin: here `Date` has a layout the compiler knows, and a box
+    // would only add an allocation to each date.
     /// A point in time.
     case date(Date)
+#endif
     /// A Boolean, which the format keeps apart from the numbers.
     case bool(Bool)
     /// An integer that `Int64` can hold.

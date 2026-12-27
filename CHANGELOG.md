@@ -7,6 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `PropertyListValueDecoder.decode(_:fromPropertyList:)`, which decodes from
+  the `Any` that `UserDefaults.object(forKey:)` and `PropertyListSerialization`
+  hand back. It decodes what `decode(_:from:)` decodes from
+  `PropertyListValue(propertyList:)` of the same object, and throws
+  `DecodingError.dataCorrupted` for an object that is not a property list. On
+  Apple platforms an array, or a dictionary keyed by `String`, of `String`,
+  `Int`, `Double`, `Bool`, `Date` or `Data` is read from the object into the
+  collection asked for, with no `PropertyListValue` made of it, where each
+  element is stored as that kind. Away from Apple platforms it is behind the
+  `ValueFoundation` trait, as the rest of the bridge to Foundation's `Any` is.
+
+### Changed
+
+- `PropertyListValueDecoder` reads an `Array`, a `Dictionary` keyed by `String`
+  and an `Optional` itself, where it used to hand each to the standard
+  library's `init(from:)` and be asked for a container and one element at a
+  time. What is read is the same, and so is the error for a tree that cannot
+  be: its case, its coding path and its message. Decoding a tree of a hundred
+  takes about 3% of the instructions it did for a `[String: Date]` or an
+  `[Int]`, 12% for a `[String]`, and about half for an array of structures.
+- On Apple platforms, `PropertyListValue(propertyList:)` borrows the elements
+  of a collection as it walks one, where each used to be retained and
+  released twice on its way to being read. Walking an array of a hundred
+  strings takes about half the instructions it did, and one of a hundred
+  structures about 40% fewer.
+- On Apple platforms, `PropertyListValue.date(_:)` is an `indirect` case.
+  Foundation's `Date` has no layout known outside Foundation there, and held
+  inline it left every `PropertyListValue` to be copied and told apart through
+  the runtime, whatever it held. Encoding a structure takes about half the
+  instructions it did for it, and every read above is part of this as well.
+  A date now costs an allocation: walking an array of a hundred dates takes
+  about as many instructions as it did before any of this, where without the
+  box it would have taken half. `decode(_:fromPropertyList:)` reads an array
+  or a dictionary of dates without making one.
+- `PropertyListValueDecoder.decode(_:from:)` is specialized for `Int`,
+  `String`, `Double`, `Bool`, `Date` and `Data`, which a caller in another
+  module could not have it specialized for. Decoding one of those at the top
+  takes under half the instructions it did.
+- `PropertyListValue.isNull` asks a string's length before comparing it,
+  which for a string Foundation handed over is at hand where its contents are
+  a message send away. Decoding a tree of a hundred strings takes nearly 40%
+  fewer instructions for it.
+
+Taken together, on macOS with Swift 6.4, reading what `PropertyListSerialization`
+hands back into a Swift value takes these instructions, beside a cast of the
+same object. 1.0.0 is `PropertyListValue(propertyList:)` and then
+`decode(_:from:)`, and now is `decode(_:fromPropertyList:)`:
+
+| A hundred, as    |   1.0.0 |    Now | `as?` |
+| :--------------- | ------: | -----: | ----: |
+| `[String: Date]` |  1,809K |   300K |  455K |
+| `[String: Int]`  |  1,831K |   320K |  498K |
+| `[String]`       |    567K |   147K |  225K |
+| `[Int]`          |    377K |    86K |  193K |
+| `[Date]`         |    359K |    55K |  156K |
+| structures       |  5,243K | 2,737K |     — |
+
 ## [1.0.0] - 2026-10-06
 
 ### Changed

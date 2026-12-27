@@ -25,9 +25,13 @@ import PropertyList
 ///   Foundation's own bridging costs for the same object. It is the number the others are held
 ///   against. It is not always the same answer — it takes a stored `<true/>` for a number — but
 ///   for every value here it is, and a benchmark does not start unless it is.
-/// - The whole read: the object walked into a tree and the tree decoded.
+/// - The whole read, `decode(_:fromPropertyList:)`: the object walked into a tree and the tree
+///   decoded, or for a collection of one kind of single value on Apple platforms, the object
+///   read into the collection with no tree between them.
 /// - The walk on its own, and the decoding on its own off a tree built beforehand, so that the
-///   whole is not one opaque number and a change to either half shows where it was made.
+///   whole is not one opaque number and a change to either half shows where it was made. For a
+///   collection read with no tree the two are what the whole would have been, and the whole is
+///   less than their sum.
 ///
 /// A value that is encoded has no cast beside it, since no cast reads one. The arrays of another
 /// size are read whole and by a cast alone: those two are enough to say what a size changes, and
@@ -65,7 +69,8 @@ private func registerStoredValueBenchmarks<T>(
 
         guard
             let tree = PropertyListValue(propertyList: object),
-            try PropertyListValueDecoder().decode(T.self, from: tree) == value
+            try PropertyListValueDecoder().decode(T.self, from: tree) == value,
+            try PropertyListValueDecoder().decode(T.self, fromPropertyList: object) == value
         else {
             throw FixtureError.readsDifferently("the value coder")
         }
@@ -94,9 +99,7 @@ private func registerStoredValueBenchmarks<T>(
     for source in Source.allCases {
         Benchmark("Decode a stored \(name)\(source.qualifier)") { benchmark, object in
             for _ in benchmark.scaledIterations {
-                guard let tree = PropertyListValue(propertyList: object) else { continue }
-
-                blackHole(try? PropertyListValueDecoder().decode(T.self, from: tree))
+                blackHole(try? PropertyListValueDecoder().decode(T.self, fromPropertyList: object))
             }
         } setup: {
             try makeObject(source)
