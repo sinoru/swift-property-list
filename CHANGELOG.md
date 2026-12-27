@@ -72,6 +72,13 @@ same object. 1.0.0 is `PropertyListValue(propertyList:)` and then
 | `[Date]`         |    359K |    55K |  156K |
 | structures       |  5,243K | 2,737K |     — |
 
+### Fixed
+
+- On Windows, `PropertyListSerialization.propertyListValue(from:)` throws for
+  a binary property list holding the null marker, as it does everywhere else.
+  Read before anything in the process had used `NSNull`, such bytes used to
+  crash inside Foundation.
+
 ## [1.0.0] - 2026-10-06
 
 ### Changed

@@ -47,6 +47,17 @@ extension PropertyListSerialization {
     ///   no case of `PropertyListValue` carries — a `CFKeyedArchiverUID`, which `NSKeyedArchiver`
     ///   writes, being the one such thing a property list is allowed to contain.
     public static func propertyListValue(from data: Data) throws -> PropertyListValue {
+        #if os(Windows)
+        // The binary format's null marker is read as `kCFNull`, a constant whose class
+        // swift-corelibs-foundation names from C. On Windows a Foundation class's metadata is
+        // finished the first time Swift asks for it, and nothing has asked on that constant's
+        // behalf: the cast Foundation makes of what it read then looks up a metadata record that
+        // is not there yet, and the process dies inside the runtime. Making an `NSNull` is the
+        // asking. Only the null marker needs this, and nothing short of reading the bytes says
+        // whether they hold one.
+        _ = NSNull()
+        #endif
+
         let object = try unsafe propertyList(from: data, format: nil)
 
         guard let value = PropertyListValue(propertyList: object) else {
