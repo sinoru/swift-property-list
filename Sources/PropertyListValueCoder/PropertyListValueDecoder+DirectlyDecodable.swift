@@ -98,7 +98,7 @@ extension PropertyListValueDecoder {
     @inline(always)
     fileprivate static func values<Value>(
         of elements: [PropertyListValue],
-        _ value: (PropertyListValue) -> Value?
+        _ value: (_ element: PropertyListValue) -> Value?
     ) -> [Value]? {
         var values = [Value]()
         values.reserveCapacity(elements.count)
@@ -120,7 +120,7 @@ extension PropertyListValueDecoder {
     @inline(always)
     fileprivate static func values<Value>(
         of elements: [String: PropertyListValue],
-        _ value: (PropertyListValue) -> Value?
+        _ value: (_ element: PropertyListValue) -> Value?
     ) -> [String: Value]? {
         try? elements.mapValues { element throws(KindMismatchError) in
             guard let value = value(element) else { throw KindMismatchError() }

@@ -40,7 +40,7 @@ extension PropertyListValue {
     ///
     /// - Parameters:
     ///   - type: The type to read. Only an array, or a dictionary keyed by `String`, of `String`,
-    ///     `Int`, `Double`, `Bool`, `Date` or `Data` is read; any other type is `nil`.
+    ///     `Int`, `Double`, `Bool`, `Date` or `Data` is read; any other type is an error.
     ///   - propertyList: The object `UserDefaults` or `PropertyListSerialization` handed over.
     /// - Returns: The collection.
     /// - Throws: `NotACollectionOfSingleValuesError` where `propertyList` is not one stored
@@ -176,7 +176,9 @@ extension PropertyListValue {
     @inline(__always)
     private static func values<Value>(
         ofArray propertyList: Any,
-        _ value: (borrowing CoreFoundationValue.Borrowed) throws(KindMismatchError) -> Value
+        _ value: (
+            _ element: borrowing CoreFoundationValue.Borrowed
+        ) throws(KindMismatchError) -> Value
     ) -> [Value]? {
         // The object is a caller's, so it is told apart by the initializer that turns a proxy
         // away, as ``init(propertyList:)`` does.
@@ -204,7 +206,9 @@ extension PropertyListValue {
     @inline(__always)
     private static func values<Value>(
         ofDictionary propertyList: Any,
-        _ value: (borrowing CoreFoundationValue.Borrowed) throws(KindMismatchError) -> Value
+        _ value: (
+            _ element: borrowing CoreFoundationValue.Borrowed
+        ) throws(KindMismatchError) -> Value
     ) -> [String: Value]? {
         guard case .dictionary(let elements)? = CoreFoundationValue(propertyList as AnyObject)
         else {

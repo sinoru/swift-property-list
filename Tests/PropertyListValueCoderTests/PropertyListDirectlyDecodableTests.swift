@@ -76,7 +76,7 @@ private enum Outcome<Value>: Equatable where Value: Equatable {
 
 /// A key as `string|integer`, with `-` for a key that has no integer.
 private func spelling(of key: any CodingKey) -> String {
-    "\(key.stringValue)|\(key.intValue.map(String.init) ?? "-")"
+    "\(key.stringValue)|\(key.intValue, default: "-")"
 }
 
 /// Runs `read` and tells what it came to.

@@ -65,13 +65,13 @@ enum Leaf {
 }
 
 /// An array of `count` elements, each made from its index.
-func array<Element>(of count: Int, _ element: (Int) -> Element) -> [Element] {
+func array<Element>(of count: Int, _ element: (_ index: Int) -> Element) -> [Element] {
     (0 ..< count).map(element)
 }
 
 /// A dictionary of `count` values, each made from its index and under a key of its own. The keys
 /// are long enough to need storage of their own, as the strings are.
-func dictionary<Value>(of count: Int, _ value: (Int) -> Value) -> [String: Value] {
+func dictionary<Value>(of count: Int, _ value: (_ index: Int) -> Value) -> [String: Value] {
     Dictionary(
         uniqueKeysWithValues: (0 ..< count).map { ("the \($0)th key of the dictionary", value($0)) }
     )
