@@ -24,14 +24,7 @@ private let profile = Profile(
 /// CoreFoundation type ID, and a Swift value has to be bridged to one first — so measuring the
 /// native ones would be measuring an input the defaults system never produces.
 private func stored() throws -> Any {
-    let encoded = try PropertyListValueEncoder().encode(profile).propertyList
-    let data = try PropertyListSerialization.data(
-        fromPropertyList: encoded,
-        format: .binary,
-        options: 0
-    )
-
-    return try unsafe PropertyListSerialization.propertyList(from: data, format: nil)
+    try Source.serialization.object(for: PropertyListValueEncoder().encode(profile).propertyList)
 }
 
 /// The profile as `PropertyListEncoder` writes it, in the binary format.

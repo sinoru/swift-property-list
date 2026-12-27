@@ -32,4 +32,5 @@ let benchmarks: @Sendable () -> Void = {
 
     registerReadingBenchmarks()
     registerCoderBenchmarks()
+    registerStoredValueBenchmarks()
 }

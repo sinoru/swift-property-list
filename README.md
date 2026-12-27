@@ -171,6 +171,16 @@ consumer of this one resolves. No documentation above quotes them and no API her
 them: they hold this package's coder against the `Data` round trip it replaced, and the ways to a
 `PropertyListValue` against each other.
 
+They also read a stored value into a Swift type for each kind of value a property list holds: an
+array and a dictionary of every leaf, two of the arrays at a tenth and at ten times the size,
+collections of collections, and the values an encoder made a property list out of. A value is
+read by a cast, which is what Foundation's own bridging costs for the same object, and by the
+coder — as a whole, and as the walk and the decoding it is made of, so that a change to either
+half shows where it was made. Two kinds of value are read fewer ways: one that was encoded has no
+cast beside it, since no cast reads one, and the arrays of another size are read whole and by a
+cast alone. On Linux the walk is measured twice, over what `PropertyListSerialization` hands back
+and over what `UserDefaults` does, which are not the same objects there.
+
 ```sh
 cd Benchmarks
 swift package benchmark
