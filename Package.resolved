@@ -1,12 +1,13 @@
 {
-  "originHash" : "d1cb76d542eb6ceeb1066fdfb332326768f83a46070155623104e262396f65b4",
+  "originHash" : "a3edeb42074d8d33e03631c80c8e13d37244ed99e31ced6245172245fae823d0",
   "pins" : [
     {
       "identity" : "swift-core-foundation-kit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sinoru/swift-core-foundation-kit.git",
       "state" : {
-        "revision" : "592617baa3b080e41413b9e52a6a4cc1962dcee7"
+        "revision" : "0b9d302f9a3eefd8f1c7e3e65f2415e1c3b97ddc",
+        "version" : "1.1.0"
       }
     }
   ],

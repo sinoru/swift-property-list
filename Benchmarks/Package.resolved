@@ -51,7 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sinoru/swift-core-foundation-kit.git",
       "state" : {
-        "revision" : "592617baa3b080e41413b9e52a6a4cc1962dcee7"
+        "revision" : "0b9d302f9a3eefd8f1c7e3e65f2415e1c3b97ddc",
+        "version" : "1.1.0"
       }
     },
     {

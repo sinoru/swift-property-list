@@ -46,13 +46,9 @@ let package = Package(
         .default(enabledTraits: ["Value", "ValueCoder"]),
     ],
     dependencies: [
-        // A commit rather than a version, until the release after 1.0.0 is tagged: reading a
-        // collection by borrowing its elements is not in one yet. SwiftPM refuses a package
-        // required by version that depends on one by revision, so this goes back to `from:` with
-        // that release, and before this package is tagged again.
         .package(
             url: "https://github.com/sinoru/swift-core-foundation-kit.git",
-            revision: "592617baa3b080e41413b9e52a6a4cc1962dcee7"
+            from: "1.1.0"
         ),
     ],
     targets: [

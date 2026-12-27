@@ -51,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which for a string Foundation handed over is at hand where its contents are
   a message send away. Decoding a tree of a hundred strings takes nearly 40%
   fewer instructions for it.
+- On Apple platforms, the package asks for swift-core-foundation-kit from
+  1.1.0, where it asked from 1.0.0. That release is the first with the walk
+  that borrows a collection's elements, which
+  `PropertyListValue(propertyList:)` is read through.
 
 Taken together, on macOS with Swift 6.4, reading what `PropertyListSerialization`
 hands back into a Swift value takes these instructions, beside a cast of the
