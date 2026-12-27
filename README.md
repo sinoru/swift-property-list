@@ -160,11 +160,17 @@ field whose shape is not known in advance.
 The package supports macOS 12, Mac Catalyst 15, iOS 15, tvOS 15, watchOS 8, and visionOS 1 or
 later, along with every platform Foundation builds for. Away from Apple platforms the bridge to
 Foundation's `Any` sits behind a trait of its own — see
-[Using PropertyList in Your Project](#using-propertylist-in-your-project). The one other thing
-that differs is how a number arriving as an `Any` is told apart: Darwin hands
-every number back as an `NSNumber`, booleans included, so the CoreFoundation type ID is what
-separates `bool` from `integer` and `real` from both, while swift-corelibs-foundation unboxes
-before returning and the Swift type it chose is enough.
+[Using PropertyList in Your Project](#using-propertylist-in-your-project). Two other things
+differ, and neither in what is read. One is the read with no tree between the object and the
+collection, described in [Encoding and Decoding](#encoding-and-decoding), which Apple platforms
+alone have. The other is how a number arriving as an `Any` is told apart. Darwin hands every
+number back as an `NSNumber`, booleans included, so the CoreFoundation type ID is what separates
+`bool` from a number, and `CFNumberIsFloatType` what separates `real` from `integer`.
+swift-corelibs-foundation hands a number back as an `NSNumber` from `PropertyListSerialization`
+and as a Swift number from `UserDefaults`, a Boolean as a Swift `Bool` from both, and keeps
+CoreFoundation out of reach. So either is bridged to an `NSNumber` and asked for its `objCType`,
+which separates `real` from `integer`, and whether it is one of the two Boolean singletons, which
+separates `bool` from both.
 
 Building the package requires Swift 6.3 or later.
 
@@ -182,9 +188,9 @@ swift test --traits ValueCoder,ValueFoundation
 
 The measurements are a package of their own, under `Benchmarks`, so that the harness they run on
 — [Benchmark](https://github.com/ordo-one/benchmark) — is never among what a
-consumer of this one resolves. No documentation above quotes them and no API here was chosen on
-them: they hold this package's coder against the `Data` round trip it replaced, and the ways to a
-`PropertyListValue` against each other.
+consumer of this one resolves. They hold this package's coder against the `Data` round trip it
+replaced, and the ways to a `PropertyListValue` against each other. No documentation above quotes
+those and no API here was chosen on them.
 
 They also read a stored value into a Swift type for each kind of value a property list holds: an
 array and a dictionary of every leaf, two of the arrays at a tenth and at ten times the size,
@@ -193,8 +199,9 @@ read by a cast, which is what Foundation's own bridging costs for the same objec
 coder — as a whole, and as the walk and the decoding it is made of, so that a change to either
 half shows where it was made. Two kinds of value are read fewer ways: one that was encoded has no
 cast beside it, since no cast reads one, and the arrays of another size are read whole and by a
-cast alone. On Linux the walk is measured twice, over what `PropertyListSerialization` hands back
-and over what `UserDefaults` does, which are not the same objects there.
+cast alone. On Linux the whole read and the walk are each measured twice, over what
+`PropertyListSerialization` hands back and over what `UserDefaults` does, which are not the same
+objects there. These are the numbers [Encoding and Decoding](#encoding-and-decoding) quotes.
 
 ```sh
 cd Benchmarks
@@ -219,7 +226,7 @@ To use this package in a SwiftPM project, add the following to your `Package.swi
 dependencies: [
     .package(
         url: "https://github.com/sinoru/swift-property-list.git",
-        from: "1.0.0"
+        from: "1.1.0"
     ),
 ]
 ```
@@ -243,7 +250,7 @@ leave the coder out:
 ```swift
 .package(
     url: "https://github.com/sinoru/swift-property-list.git",
-    from: "1.0.0",
+    from: "1.1.0",
     traits: ["Value"]
 ),
 ```
@@ -266,13 +273,13 @@ defaults:
 ```swift
 .package(
     url: "https://github.com/sinoru/swift-property-list.git",
-    from: "1.0.0",
+    from: "1.1.0",
     traits: [.defaults, "ValueFoundation"]
 ),
 ```
 
 Without it, bytes are read through `PropertyListDecoder`, which FoundationEssentials provides —
-at the cost of the fidelity described in [The Value](#the-value):
+at the cost of the fidelity described in [Reading and Writing](#reading-and-writing):
 
 ```swift
 let value = try PropertyListDecoder().decode(PropertyListValue.self, from: data)

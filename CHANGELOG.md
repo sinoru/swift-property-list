@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
 ### Added
 
 - `PropertyListValueDecoder.decode(_:fromPropertyList:)`, which decodes from
@@ -59,9 +61,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Taken together, on macOS with Swift 6.4, reading what `PropertyListSerialization`
 hands back into a Swift value takes these instructions, beside a cast of the
 same object. 1.0.0 is `PropertyListValue(propertyList:)` and then
-`decode(_:from:)`, and now is `decode(_:fromPropertyList:)`:
+`decode(_:from:)`, and 1.1.0 is `decode(_:fromPropertyList:)`:
 
-| A hundred, as    |   1.0.0 |    Now | `as?` |
+| A hundred, as    |   1.0.0 |  1.1.0 | `as?` |
 | :--------------- | ------: | -----: | ----: |
 | `[String: Date]` |  1,809K |   300K |  455K |
 | `[String: Int]`  |  1,831K |   320K |  498K |
@@ -182,7 +184,8 @@ same object. 1.0.0 is `PropertyListValue(propertyList:)` and then
   and later, along with every platform Foundation builds for. Everything is
   available everywhere. Building the package requires Swift 6.3 or later.
 
-[unreleased]: https://github.com/sinoru/swift-property-list/compare/v1.0.0...HEAD
+[unreleased]: https://github.com/sinoru/swift-property-list/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/sinoru/swift-property-list/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/sinoru/swift-property-list/compare/v0.1.0...v1.0.0
 [0.1.0]: https://github.com/sinoru/swift-property-list/compare/v0.0.2...v0.1.0
 [0.0.2]: https://github.com/sinoru/swift-property-list/compare/v0.0.1...v0.0.2
